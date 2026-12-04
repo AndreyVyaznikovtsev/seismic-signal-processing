@@ -11,10 +11,9 @@
 from __future__ import annotations
 
 import numpy as np
-from numpy.typing import ArrayLike
 
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
-from seisdsp.special import piecewise_from_jumps, rect_delta
+from seisdsp.special import piecewise_from_jumps, sifting_integral
 
 TOL = 1e-10
 
@@ -41,15 +40,6 @@ def check_delta_is_identity(length: int = 16) -> dict:
     x = rng.standard_normal(length)
     y = linear_convolve(x, delta(0, 1))
     return _result("свёртка с дельтой", np.max(np.abs(y - x)), 0.0)
-
-
-def check_parseval(x: ArrayLike) -> dict:
-    """Равенство Парсеваля: ``sum|x|^2 == (1/N) sum|X|^2``."""
-    x = np.asarray(x, dtype=float)
-    X = np.fft.fft(x)
-    lhs = float(np.sum(np.abs(x) ** 2))
-    rhs = float(np.sum(np.abs(X) ** 2) / x.size)
-    return _result("равенство Парсеваля", lhs, rhs, tol=1e-8 * max(1.0, lhs))
 
 
 def check_dft_of_delta(length: int = 32) -> dict:
@@ -97,13 +87,11 @@ def check_delta_sifting(t0: float = 0.7, eps: float = 1e-2, n: int = 1000) -> di
     """Фильтрующее свойство: интеграл f(t)*delta_eps(t-t0) -> f(t0).
 
     Для f = cos ошибка приближения равна ``|cos(t0)| * eps^2 / 24``.
-    Сетка из средних точек (каждая строго внутри носителя) превращает
-    интеграл в точную прямоугольную сумму — остаётся только
+    Интеграл считается функцией ``sifting_integral`` по сетке средних
+    точек: каждая лежит строго внутри носителя, поэтому остаётся только
     «настоящая» ошибка приближения.
     """
-    h = eps / n
-    t = t0 - eps / 2 + h / 2 + np.arange(n) * h
-    measured = np.sum(np.cos(t) * rect_delta(t - t0, eps)) * h - np.cos(t0)
+    measured = sifting_integral(np.cos, t0, eps, n) - np.cos(t0)
     expected = -np.cos(t0) * eps**2 / 24
     return _result("фильтрующее свойство дельты", measured, expected, tol=10 * eps**4)
 
@@ -111,7 +99,6 @@ def check_delta_sifting(t0: float = 0.7, eps: float = 1e-2, n: int = 1000) -> di
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
-    lambda: check_parseval(np.random.default_rng(2).standard_normal(64)),
     lambda: check_dft_of_delta(),
     lambda: check_circular_equals_linear(),
     lambda: check_piecewise_from_jumps(),

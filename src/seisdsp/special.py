@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -101,3 +103,53 @@ def rect_delta(t: ArrayLike, eps: float) -> np.ndarray:
         raise ValueError("eps должно быть положительным")
     t = np.asarray(t, dtype=float)
     return np.where(np.abs(t) <= eps / 2, 1.0 / eps, 0.0)
+
+
+def sifting_integral(
+    f: Callable[[NDArray[np.float64]], ArrayLike],
+    t0: float,
+    eps: float,
+    n: int = 1000,
+) -> float:
+    """Интеграл функции с прямоугольным приближением дельты.
+
+    Вычисляет ``I_eps = integral f(t) * rect_delta(t - t0, eps) dt``
+    суммой по ``n`` средним точкам носителя импульса. Каждая точка
+    лежит строго внутри отрезка ``[t0 - eps/2, t0 + eps/2]``, поэтому
+    сумма равна среднему значению ``f`` по этим точкам. При ``eps -> 0``
+    результат стремится к ``f(t0)`` (фильтрующее свойство).
+
+    Parameters
+    ----------
+    f : callable
+        Функция, вычисляемая на массиве точек.
+    t0 : float
+        Центр импульса.
+    eps : float
+        Ширина импульса, строго положительная.
+    n : int, optional
+        Число средних точек на носителе, по умолчанию 1000.
+
+    Returns
+    -------
+    float
+        Приближённое значение интеграла ``I_eps``.
+
+    Raises
+    ------
+    ValueError
+        Если ``eps <= 0`` или ``n < 1``.
+
+    Examples
+    --------
+    >>> sifting_integral(lambda t: 3.0 + 0.0 * t, t0=1.0, eps=0.1)
+    3.0
+    """
+    if eps <= 0:
+        raise ValueError("eps должно быть положительным")
+    if n < 1:
+        raise ValueError("n должно быть не меньше 1")
+    h = eps / n
+    t = t0 - eps / 2 + h / 2 + np.arange(n) * h
+    values = np.asarray(f(t), dtype=float)
+    return float(np.sum(values * rect_delta(t - t0, eps)) * h)
