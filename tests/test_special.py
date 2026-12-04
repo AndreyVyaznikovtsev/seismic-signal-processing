@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from seisdsp.special import piecewise_from_jumps, rect_delta
+from seisdsp.special import piecewise_from_jumps, rect_delta, sifting_integral
 
 
 def test_piecewise_scalar_and_array():
@@ -102,3 +102,27 @@ def test_rect_delta_negative_eps_raises():
     """eps <= 0 отбрасывается с ValueError."""
     with pytest.raises(ValueError):
         rect_delta(np.array([0.0]), eps=-1.0)
+
+
+def test_sifting_integral_constant_is_exact():
+    result = sifting_integral(lambda t: 2.5 + 0.0 * t, t0=-1.0, eps=0.3)
+    assert result == pytest.approx(2.5)
+
+
+def test_sifting_integral_linear_is_exact():
+    # Для линейной функции среднее по симметричному отрезку равно значению в центре.
+    result = sifting_integral(lambda t: 3.0 * t - 1.0, t0=0.4, eps=0.2, n=10)
+    assert result == pytest.approx(3.0 * 0.4 - 1.0)
+
+
+def test_sifting_integral_converges_quadratically():
+    t0 = 0.7
+    err1 = sifting_integral(np.cos, t0, 0.2) - np.cos(t0)
+    err2 = sifting_integral(np.cos, t0, 0.1) - np.cos(t0)
+    assert err1 / err2 == pytest.approx(4.0, rel=1e-2)
+
+
+@pytest.mark.parametrize(("eps", "n"), [(0.0, 10), (-0.1, 10), (0.1, 0)])
+def test_sifting_integral_rejects_bad_arguments(eps, n):
+    with pytest.raises(ValueError):
+        sifting_integral(np.cos, 0.0, eps, n)
