@@ -15,13 +15,15 @@ book:
     - part: "Математический язык обработки сигналов"
       chapters:
         - chapters/01-math-language/sequences-vectors.qmd
-    - part: "Сигналы и последовательности"
-      chapters:
-        - chapters/01-sequences/index.qmd
+        - chapters/01-math-language/discrete-convolution.qmd
+        - chapters/01-math-language/special-sequences.qmd
     - part: "Специальные функции"
       chapters:
         - chapters/02-special-functions/heaviside.qmd
         - chapters/02-special-functions/dirac-delta.qmd
+    - part: "Ряд Фурье"
+      chapters:
+        - chapters/03-fourier/fourier-convergence-gibbs.qmd
     - part: "Практика"
       chapters:
         - notebooks/00-template.qmd

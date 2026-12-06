@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from seisdsp.fourier import rectangular_fourier_sum
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
 from seisdsp.special import piecewise_from_jumps, sifting_integral
 
@@ -96,6 +97,17 @@ def check_delta_sifting(t0: float = 0.7, eps: float = 1e-2, n: int = 1000) -> di
     return _result("фильтрующее свойство дельты", measured, expected, tol=10 * eps**4)
 
 
+def check_fourier_rectangular_error() -> dict:
+    """Средний квадрат ошибки первой гармоники: 1/4 - 2/pi^2."""
+    period = 4.0
+    m = 20000
+    t = -period / 2 + (np.arange(m) + 0.5) * period / m
+    signal = piecewise_from_jumps(t, [-period / 4, period / 4], [0, 1, 0])
+    measured = np.mean((signal - rectangular_fourier_sum(t, 1, period)) ** 2)
+    expected = 0.25 - 2 / np.pi**2
+    return _result("ошибка частичной суммы Фурье", measured, expected, tol=1e-7)
+
+
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
@@ -103,6 +115,7 @@ ALL_CHECKS = (
     lambda: check_circular_equals_linear(),
     lambda: check_piecewise_from_jumps(),
     lambda: check_delta_sifting(),
+    lambda: check_fourier_rectangular_error(),
 )
 
 
