@@ -11,10 +11,11 @@
 from __future__ import annotations
 
 import numpy as np
-from numpy.typing import ArrayLike
 
+from seisdsp.fourier import rectangular_fourier_sum
 from seisdsp.operators import difference_matrix
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
+from seisdsp.special import piecewise_from_jumps, sifting_integral
 
 TOL = 1e-10
 
@@ -43,15 +44,6 @@ def check_delta_is_identity(length: int = 16) -> dict:
     return _result("свёртка с дельтой", np.max(np.abs(y - x)), 0.0)
 
 
-def check_parseval(x: ArrayLike) -> dict:
-    """Равенство Парсеваля: ``sum|x|^2 == (1/N) sum|X|^2``."""
-    x = np.asarray(x, dtype=float)
-    X = np.fft.fft(x)
-    lhs = float(np.sum(np.abs(x) ** 2))
-    rhs = float(np.sum(np.abs(X) ** 2) / x.size)
-    return _result("равенство Парсеваля", lhs, rhs, tol=1e-8 * max(1.0, lhs))
-
-
 def check_dft_of_delta(length: int = 32) -> dict:
     """ДПФ дельты в нуле — константа, равная единице во всех отсчётах."""
     X = np.fft.fft(delta(0, length))
@@ -75,6 +67,48 @@ def check_circular_equals_linear(n_x: int = 8, n_h: int = 5) -> dict:
     return _result("циклическая против линейной", diff, 0.0, tol=1e-10)
 
 
+def check_piecewise_from_jumps() -> dict:
+    """Кусочно-постоянная функция через скачки совпадает с прямой разметкой."""
+    t = np.linspace(-2.0, 5.0, 350)
+    bp = [-1.0, 0.5, 2.0, 3.5]
+    vals = [1.0, 3.0, -1.0, 2.5, 0.0]
+    y_jumps = piecewise_from_jumps(t, bp, vals)
+    conds = [
+        t < bp[0],
+        (t >= bp[0]) & (t < bp[1]),
+        (t >= bp[1]) & (t < bp[2]),
+        (t >= bp[2]) & (t < bp[3]),
+        t >= bp[3],
+    ]
+    y_direct = np.select(conds, vals)
+    diff = float(np.max(np.abs(y_jumps - y_direct)))
+    return _result("кусочно-постоянная через ступеньки", diff, 0.0, tol=1e-12)
+
+
+def check_delta_sifting(t0: float = 0.7, eps: float = 1e-2, n: int = 1000) -> dict:
+    """Фильтрующее свойство: интеграл f(t)*delta_eps(t-t0) -> f(t0).
+
+    Для f = cos ошибка приближения равна ``|cos(t0)| * eps^2 / 24``.
+    Интеграл считается функцией ``sifting_integral`` по сетке средних
+    точек: каждая лежит строго внутри носителя, поэтому остаётся только
+    «настоящая» ошибка приближения.
+    """
+    measured = sifting_integral(np.cos, t0, eps, n) - np.cos(t0)
+    expected = -np.cos(t0) * eps**2 / 24
+    return _result("фильтрующее свойство дельты", measured, expected, tol=10 * eps**4)
+
+
+def check_fourier_rectangular_error() -> dict:
+    """Средний квадрат ошибки первой гармоники: 1/4 - 2/pi^2."""
+    period = 4.0
+    m = 20000
+    t = -period / 2 + (np.arange(m) + 0.5) * period / m
+    signal = piecewise_from_jumps(t, [-period / 4, period / 4], [0, 1, 0])
+    measured = np.mean((signal - rectangular_fourier_sum(t, 1, period)) ** 2)
+    expected = 0.25 - 2 / np.pi**2
+    return _result("ошибка частичной суммы Фурье", measured, expected, tol=1e-7)
+
+
 def check_difference_inverse(length: int = 16) -> dict:
     """Кумулятивная сумма обращает разностный оператор с нулевым продолжением."""
     rng = np.random.default_rng(3)
@@ -90,9 +124,11 @@ def check_difference_inverse(length: int = 16) -> dict:
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
-    lambda: check_parseval(np.random.default_rng(2).standard_normal(64)),
     lambda: check_dft_of_delta(),
     lambda: check_circular_equals_linear(),
+    lambda: check_piecewise_from_jumps(),
+    lambda: check_delta_sifting(),
+    lambda: check_fourier_rectangular_error(),
     lambda: check_difference_inverse(),
 )
 

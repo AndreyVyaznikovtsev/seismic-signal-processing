@@ -1,11 +1,4 @@
-# Владельцы файлов. GitHub автоматически зовёт их в ревью.
-#
-# По мере того как студенты берут темы, сюда добавляются строки вида
-#   /chapters/02-convolution/   @github-username
-# Так ревью распределяется, а не сваливается на одного человека.
+# Every change requires approval from one of the repository maintainers.
+* @AndreyVyaznikovtsev @spaceswimmer
 
-*                       @AndreyVyaznikovtsev
-
-/src/                   @AndreyVyaznikovtsev
-/.github/               @AndreyVyaznikovtsev
-/CONTRIBUTING.md        @AndreyVyaznikovtsev
+/chapters/01-math-language/operators.qmd @AndreyVyaznikovtsev @spaceswimmer
