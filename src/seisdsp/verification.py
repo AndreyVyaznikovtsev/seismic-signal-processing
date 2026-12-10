@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from seisdsp.fourier import rectangular_fourier_sum
+from seisdsp.fourier import dtft, idtft, rectangular_fourier_sum
 from seisdsp.operators import difference_matrix
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
 from seisdsp.special import piecewise_from_jumps, sifting_integral
@@ -121,6 +121,32 @@ def check_difference_inverse(length: int = 16) -> dict:
     )
 
 
+def check_dtft_spectrum() -> dict:
+    """ДВПФ трёх единичных отсчётов равно 1 + 2*cos(omega)."""
+    n = np.arange(-1, 2)
+    samples = np.ones(3)
+    omega = np.linspace(-np.pi, np.pi, 1024, endpoint=False)
+
+    spectrum = dtft(samples, n, omega)
+    expected = 1 + 2 * np.cos(omega)
+    error = np.max(np.abs(spectrum - expected))
+
+    return _result("ДВПФ прямоугольной последовательности", error, 0.0)
+
+
+def check_idtft_reconstruction() -> dict:
+    """Обратное ДВПФ восстанавливает исходную последовательность."""
+    n = np.arange(-2, 3)
+    samples = np.array([1.0, 2.0, -3.0, 4.0, 2.0])
+    omega = np.linspace(-np.pi, np.pi, 1024, endpoint=False)
+
+    spectrum = dtft(samples, n, omega)
+    restored = idtft(spectrum, omega, n)
+    error = np.max(np.abs(restored - samples))
+
+    return _result("восстановление последовательности через ОДВПФ", error, 0.0)
+
+
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
@@ -130,6 +156,8 @@ ALL_CHECKS = (
     lambda: check_delta_sifting(),
     lambda: check_fourier_rectangular_error(),
     lambda: check_difference_inverse(),
+    lambda: check_dtft_spectrum(),
+    lambda: check_idtft_reconstruction(),
 )
 
 
