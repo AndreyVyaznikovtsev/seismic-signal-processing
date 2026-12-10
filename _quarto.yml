@@ -28,6 +28,7 @@ book:
     - part: "Преобразование Фурье"
       chapters:
           - chapters/03-fourier/complex-fourier-series.qmd
+          - chapters/03-fourier/continuous-fourier-properties.qmd
     - part: "Практика"
       chapters:
         - notebooks/00-template.qmd
