@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 
 from seisdsp.fourier import rectangular_fourier_sum
+from seisdsp.operators import difference_matrix
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
 from seisdsp.special import piecewise_from_jumps, sifting_integral
 
@@ -108,6 +109,18 @@ def check_fourier_rectangular_error() -> dict:
     return _result("ошибка частичной суммы Фурье", measured, expected, tol=1e-7)
 
 
+def check_difference_inverse(length: int = 16) -> dict:
+    """Кумулятивная сумма обращает разностный оператор с нулевым продолжением."""
+    rng = np.random.default_rng(3)
+    x = rng.standard_normal(length)
+    y = difference_matrix(length, "zero") @ x
+    return _result(
+        "кумулятивная сумма обращает разность",
+        np.max(np.abs(np.cumsum(y) - x)),
+        0.0,
+    )
+
+
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
@@ -116,6 +129,7 @@ ALL_CHECKS = (
     lambda: check_piecewise_from_jumps(),
     lambda: check_delta_sifting(),
     lambda: check_fourier_rectangular_error(),
+    lambda: check_difference_inverse(),
 )
 
 
