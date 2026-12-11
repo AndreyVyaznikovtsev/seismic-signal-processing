@@ -27,7 +27,8 @@ book:
         - chapters/03-fourier/fourier-convergence-gibbs.qmd
     - part: "Преобразование Фурье"
       chapters:
-          - chapters/03-fourier/complex-fourier-series.qmd
+        - chapters/03-fourier/complex-fourier-series.qmd
+        - chapters/04-fourier-transform/series-to-transform.qmd
     - part: "Практика"
       chapters:
         - notebooks/00-template.qmd
