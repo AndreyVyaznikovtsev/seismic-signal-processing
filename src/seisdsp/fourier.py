@@ -45,3 +45,102 @@ def rectangular_fourier_sum(
         coefficient = 2 * (-1) ** ((n - 1) // 2) / (np.pi * n)
         result += coefficient * np.cos(2 * np.pi * n * t / period)
     return result
+
+
+def dtft(samples: ArrayLike, n: ArrayLike, omega: ArrayLike) -> NDArray[np.complex128]:
+    """Дискретно-временное преобразование Фурье конечной последовательности.
+
+    Вычисляет спектр последовательности на заданной сетке
+    нормированных круговых частот.
+
+    Parameters
+    ----------
+    samples : array_like
+        Значения отсчётов последовательности.
+    n : array_like
+        Целочисленные номера отсчётов.
+    omega : array_like
+        Нормированные круговые частоты, рад/отсчёт.
+
+    Returns
+    -------
+    ndarray
+        Комплексные значения спектра на заданной частотной сетке.
+
+    Raises
+    ------
+    ValueError
+        Если размеры массивов или значения параметров недопустимы.
+    """
+    samples = np.asarray(samples, dtype=np.complex128)
+    n = np.asarray(n)
+    omega = np.asarray(omega, dtype=float)
+
+    if samples.ndim != 1 or n.ndim != 1 or omega.ndim != 1:
+        raise ValueError("Входные массивы должны быть одномерными")
+
+    if samples.size != n.size or samples.size == 0:
+        raise ValueError("Число отсчётов и индексов должно совпадать")
+
+    if not np.issubdtype(n.dtype, np.integer):
+        raise ValueError("Номера отсчётов должны быть целыми числами")
+
+    if np.unique(n).size != n.size:
+        raise ValueError("Номера отсчётов не должны повторяться")
+
+    if not np.all(np.isfinite(samples)) or not np.all(np.isfinite(omega)):
+        raise ValueError("Отсчёты и частоты должны быть конечными")
+
+    kernel = np.exp(-1j * np.outer(omega, n))
+    return kernel @ samples
+
+
+def idtft(spectrum: ArrayLike, omega: ArrayLike, n: ArrayLike) -> NDArray[np.complex128]:
+    """Численное обратное дискретно-временное преобразование Фурье.
+
+    Восстанавливает отсчёты последовательности численным
+    интегрированием спектра по одному периоду.
+
+    Parameters
+    ----------
+    spectrum : array_like
+        Комплексные значения спектра.
+    omega : array_like
+        Возрастающая равномерная сетка нормированных частот
+        на одном периоде длиной 2*pi без правой границы.
+    n : array_like
+        Целочисленные номера восстанавливаемых отсчётов.
+
+    Returns
+    -------
+    ndarray
+        Восстановленные комплексные значения отсчётов.
+
+    Raises
+    ------
+    ValueError
+        Если размеры массивов или частотная сетка недопустимы.
+    """
+    spectrum = np.asarray(spectrum, dtype=np.complex128)
+    omega = np.asarray(omega, dtype=float)
+    n = np.asarray(n)
+
+    if spectrum.ndim != 1 or omega.ndim != 1 or n.ndim != 1:
+        raise ValueError("Входные массивы должны быть одномерными")
+
+    if spectrum.size != omega.size or omega.size < 2:
+        raise ValueError("Необходимы как минимум две точки спектра")
+
+    if not np.issubdtype(n.dtype, np.integer):
+        raise ValueError("Номера отсчётов должны быть целыми числами")
+
+    if not np.all(np.isfinite(spectrum)) or not np.all(np.isfinite(omega)):
+        raise ValueError("Спектр и частоты должны быть конечными")
+
+    step = 2 * np.pi / omega.size
+
+    if not np.allclose(np.diff(omega), step, rtol=1e-9, atol=1e-12):
+        raise ValueError("Частотная сетка должна покрывать один период")
+
+    kernel = np.exp(1j * np.outer(n, omega))
+    return (kernel @ spectrum) / omega.size
