@@ -111,111 +111,14 @@ $f(t_m) = f_{m-1} + \frac{1}{2}(f_m - f_{m-1}) = \frac{1}{2}(f_{m-1} + f_m)$.
 
 ### Важные частные случаи
 
-Прямоугольный импульс единичной амплитуды на интервале $[a, b]$ при $a < b$
-получается при начальном уровне $f_0 = 0$, скачке $+1$ в точке $t = a$
-и обратном скачке $-1$ в точке $t = b$:
+Разность $u(t - a) - u(t - b)$ при $a < b$ задаёт прямоугольное окно
+$\Pi_{[a,b]}(t)$ единичной амплитуды (на границах значение равно $1/2$).
+Функция знака выражается как $\operatorname{sgn}(t) = 2u(t) - 1$,
+а интеграл ступеньки даёт рампу $r(t) = t\,u(t)$.
 
-$$
-\Pi_{[a,b]}(t) = u(t - a) - u(t - b).
-$$
-
-Функция знака $\operatorname{sgn}(t)$, равная $-1$ при $t < 0$ и $+1$ при $t > 0$,
-имеет начальный уровень $f_0 = -1$ и скачок амплитудой $2$ в нуле:
-
-$$
-\operatorname{sgn}(t) = -1 + 2u(t) = 2u(t) - 1.
-$$
-
-Интегрирование единичной ступенчатой функции даёт функцию рампы (пандуса)
-$r(t) = \int_{-\infty}^t u(\tau)\,d\tau = t\,u(t)$, которая непрерывна и задаёт
-включение единичного наклона при $t \ge 0$.
-
-Разложение кусочно-постоянного сигнала на сумму сдвинутых единичных ступенчатых
-функций показано на @fig-heaviside-steps.
-
-```{python}
-#| label: fig-heaviside-steps
-#| fig-cap: "Сборка кусочно-постоянной функции из одиночных ступенчатых функций"
-#| echo: false
-import matplotlib.pyplot as plt
-import numpy as np
-
-from seisdsp.special import piecewise_from_jumps
-
-t = np.linspace(-1.0, 5.0, 600)
-bp = [0.0, 1.5, 3.0, 4.0]
-vals = [0.5, 2.0, -0.5, 1.5, 0.0]
-
-styles = ["--", "-.", ":", "--"]
-fig, ax = plt.subplots(figsize=(6, 2.6))
-
-for k, tk in enumerate(bp):
-    jump = vals[k + 1] - vals[k]
-    term = jump * np.heaviside(t - tk, 0.5)
-    ax.plot(
-        t,
-        term,
-        linestyle=styles[k],
-        lw=0.9,
-        alpha=0.8,
-        label=f"$(f_{k+1}-f_{k})u(t-t_{k+1})$",
-    )
-
-y_total = piecewise_from_jumps(t, bp, vals)
-ax.plot(t, y_total, "k-", lw=1.8, label="сумма $f(t)$")
-
-ax.set_xlabel("время, с")
-ax.set_ylabel("амплитуда, отн. ед.")
-ax.legend(loc="lower left", ncol=2, fontsize=7.5)
-ax.grid(alpha=0.3)
-fig.tight_layout()
-```
-
-## Проверка на примере
-
-Построим кусочно-постоянную функцию двумя независимыми способами на сетке,
-не попадающей в узлы разрыва: прямой разметкой интервалов через `np.select`
-и вызовом библиотечной функции `piecewise_from_jumps`.
-
-```{python}
-import numpy as np
-
-from seisdsp.special import piecewise_from_jumps
-
-t_grid = np.linspace(-2.0, 5.0, 401)
-breakpoints = [-1.0, 0.5, 2.0, 3.5]
-values = [1.0, 3.0, -1.0, 2.5, 0.0]
-
-conditions = [
-    t_grid < breakpoints[0],
-    (t_grid >= breakpoints[0]) & (t_grid < breakpoints[1]),
-    (t_grid >= breakpoints[1]) & (t_grid < breakpoints[2]),
-    (t_grid >= breakpoints[2]) & (t_grid < breakpoints[3]),
-    t_grid >= breakpoints[3],
-]
-f_direct = np.select(conditions, values)
-f_jumps = piecewise_from_jumps(t_grid, breakpoints, values)
-
-print(float(np.max(np.abs(f_direct - f_jumps))))
-```
-
-Полученная разность равна машинному нулю, что подтверждает эквивалентность
-обоих способов вне точек разрыва.
-Полученный сигнал показан на @fig-heaviside-example.
-
-```{python}
-#| label: fig-heaviside-example
-#| fig-cap: "Кусочно-постоянный сигнал из примера"
-#| echo: false
-import matplotlib.pyplot as plt
-
-fig, ax = plt.subplots(figsize=(6, 2.6))
-ax.stairs(values, [t_grid[0], *breakpoints, t_grid[-1]], color="k", lw=1.8)
-ax.set_xlabel("время, с")
-ax.set_ylabel("амплитуда, отн. ед.")
-ax.grid(alpha=0.3)
-fig.tight_layout()
-```
+Подробный вывод частных случаев, сборка сигнала из отдельных ступенек
+и численная проверка приведены в практическом разборе
+[«Кусочно-постоянные функции»](../../notebooks/01-piecewise-constant.qmd).
 
 ## Кусочно-линейные функции
 

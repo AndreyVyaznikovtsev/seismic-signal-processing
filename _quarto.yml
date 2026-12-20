@@ -12,6 +12,7 @@ book:
     style: docked
   chapters:
     - index.qmd
+    - chapters/glossary.qmd
     - part: "Математический язык обработки сигналов"
       chapters:
         - chapters/01-math-language/sequences-vectors.qmd
@@ -27,11 +28,12 @@ book:
         - chapters/03-fourier/fourier-convergence-gibbs.qmd
     - part: "Преобразование Фурье"
       chapters:
-          - chapters/03-fourier/complex-fourier-series.qmd
-          - chapters/03-fourier/continuous-fourier-properties.qmd
+        - chapters/03-fourier/complex-fourier-series.qmd
+        - chapters/04-fourier-transform/series-to-transform.qmd
+        - chapters/03-fourier/continuous-fourier-properties.qmd
     - part: "Практика"
       chapters:
-        - notebooks/00-template.qmd
+        - notebooks/01-piecewise-constant.qmd
 
 bibliography: references.bib
 
