@@ -14,6 +14,7 @@ import numpy as np
 
 from seisdsp.fourier import rectangular_fourier_sum
 from seisdsp.operators import difference_matrix
+from seisdsp.sampling import sinc_reconstruct
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
 from seisdsp.special import piecewise_from_jumps, sifting_integral
 
@@ -121,6 +122,15 @@ def check_difference_inverse(length: int = 16) -> dict:
     )
 
 
+def check_sinc_reconstruction() -> dict:
+    """Один ненулевой отсчёт восстанавливает сдвинутую sinc-функцию."""
+    dt = 0.25
+    t = np.linspace(-1.0, 1.0, 501)
+    actual = sinc_reconstruct(t, [0.0, 2.0, 0.0], dt, -dt)
+    expected = 2.0 * np.sinc(t / dt)
+    return _result("восстановление sinc", np.max(np.abs(actual - expected)), 0.0)
+
+
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
@@ -130,6 +140,7 @@ ALL_CHECKS = (
     lambda: check_delta_sifting(),
     lambda: check_fourier_rectangular_error(),
     lambda: check_difference_inverse(),
+    lambda: check_sinc_reconstruction(),
 )
 
 
