@@ -31,6 +31,7 @@ book:
         - chapters/03-fourier/complex-fourier-series.qmd
         - chapters/04-fourier-transform/series-to-transform.qmd
         - chapters/03-fourier/continuous-fourier-properties.qmd
+        - chapters/04-fourier-transform/dtft.qmd
     - part: "Практика"
       chapters:
         - notebooks/01-piecewise-constant.qmd
