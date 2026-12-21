@@ -32,3 +32,10 @@
 - Низовцев Михаил — [@yngmikeee](https://github.com/yngmikeee)
 - Чехлов Владимир — [@vchehlovg-coder](https://github.com/vchehlovg-coder)
 - Легошин Арсений — [@Legosin](https://github.com/Legosin)
+
+Команда 5:
+- Ульянов Павел - [@rajenkafiz](https://github.com/rajenkafiz)
+- Юрков Юрий - [@Alimantando](https://github.com/Alimantando)
+- Долотов Александр - [@Aleksandr-Git-2026](https://github.com/Aleksandr-Git-2026)
+- Дмитриев Михаил - [@stfuwitwu](https://github.com/stfuwitwu)
+- Лия Белозерская - [@paradetch](https://github.com/paradetch)
