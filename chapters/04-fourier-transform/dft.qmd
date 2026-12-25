@@ -1,0 +1,497 @@
+# Прямое и обратное дискретное преобразование Фурье
+
+Дискретно-временное преобразование Фурье из [предыдущей главы](dtft.qmd)
+переводит последовательность в непрерывный периодический спектр. На практике
+приходится работать с конечным набором значений и по времени, и по частоте.
+Дискретное преобразование Фурье (ДПФ) и обратное дискретное преобразование Фурье
+(ОДПФ) связывают $N$ отсчётов сигнала с $N$ отсчётами его спектра.
+
+## Модель периодического дискретного сигнала
+
+Пусть имеется дискретный сигнал из $N$ отсчётов $s[0], s[1], \dots, s[N-1]$,
+снятых с шагом дискретизации $T > 0$ в моменты времени $t_n = nT$. Длительность
+выборки равна $NT$.
+
+Представим сигнал на оси времени как сумму взвешенных
+[дельта-функций Дирака](../02-special-functions/dirac-delta.qmd):
+
+$$
+s_\delta(t) = \sum_{n=0}^{N-1} s[n]\,\delta(t - nT),
+$$
+
+где вес импульса в точке $t = nT$ равен отсчёту $s[n]$.
+
+Продолжим этот сигнал периодически с периодом $P = MT$, кратным шагу
+дискретизации ($M \in \mathbb{N}$):
+
+$$
+s_P(t) = \sum_{m=-\infty}^{\infty} s_\delta(t - mP)
+= \sum_{m=-\infty}^{\infty}\sum_{n=0}^{N-1} s[n]\,\delta(t - nT - mP).
+$$
+
+Расположение соседних копий зависит от соотношения между $P$ и $NT$:
+
+* при $P > NT$ между копиями остаются нулевые промежутки;
+* при $P = P_{\min} = NT$ копии идут встык, без зазоров и наложений;
+* при $P < NT$ соседние копии перекрываются, их отсчёты складываются, и
+  исходный сигнал из одного периода уже не восстановить.
+
+Поэтому для сохранения сигнала без искажений нужно условие $P \ge NT$. Все три
+случая показаны на @fig-dft-periodic-models для сигнала из $N = 6$ отсчётов с
+шагом $T = 0{,}01$ с ($NT = 0{,}06$ с).
+
+```{python}
+#| label: fig-dft-periodic-models
+#| fig-cap: "Варианты периодического повторения сигнала из $N=6$ отсчётов при $P=9T$, $P=6T=NT$ и $P=4T$"
+#| echo: false
+import matplotlib.pyplot as plt
+import numpy as np
+
+T_step = 0.01
+s_demo = np.array([0.2, 1.0, 0.7, -0.5, 0.3, -0.15])
+N_demo = s_demo.size
+m_grid = np.arange(-4, 15)
+t_grid = m_grid * T_step
+
+
+def periodic_sum(samples: np.ndarray, period_samples: int, idx: np.ndarray) -> np.ndarray:
+    """Сумма периодически сдвинутых копий конечного сигнала."""
+    out = np.zeros(idx.size, dtype=float)
+    n_len = samples.size
+    for shift in range(-3, 5):
+        local = idx - shift * period_samples
+        mask = (local >= 0) & (local < n_len)
+        out[mask] += samples[local[mask]]
+    return out
+
+
+cases = [
+    (9, r"$P = 9T > NT$ (нулевые паузы)", "#0072B2"),
+    (6, r"$P = P_{\min} = 6T = NT$ (встык)", "#009E73"),
+    (4, r"$P = 4T < NT$ (наложение копий)", "#D55E00"),
+]
+
+fig, axes = plt.subplots(3, 1, figsize=(6.2, 5.2), sharex=True, sharey=True)
+for ax, (M_val, label, color) in zip(axes, cases, strict=True):
+    P_val = M_val * T_step
+    y_total = periodic_sum(s_demo, M_val, m_grid)
+    ax.axvspan(-0.5 * T_step, (M_val - 0.5) * T_step, color="0.92", zorder=0)
+    if M_val < N_demo:
+        y_base = np.zeros_like(t_grid)
+        base_mask = (m_grid >= 0) & (m_grid < N_demo)
+        y_base[base_mask] = s_demo[m_grid[base_mask]]
+        m0, st0, _ = ax.stem(
+            t_grid[base_mask], y_base[base_mask], linefmt="0.5", markerfmt="s", basefmt=" "
+        )
+        plt.setp(m0, color="0.45", markersize=4, markerfacecolor="none")
+        plt.setp(st0, lw=0.8, ls="--")
+    markers, stems, _ = ax.stem(t_grid, y_total, basefmt=" ")
+    plt.setp(markers, color=color, markersize=4.5)
+    plt.setp(stems, color=color, lw=1.0)
+    for boundary in np.arange(-1, 5) * P_val:
+        if t_grid[0] <= boundary <= t_grid[-1]:
+            ax.axvline(boundary - 0.5 * T_step, color="0.35", ls=":", lw=0.8)
+    ax.axhline(0.0, color="0.4", lw=0.7)
+    ax.text(
+        0.015,
+        0.92,
+        label,
+        transform=ax.transAxes,
+        fontsize=8.5,
+        va="top",
+        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9, "pad": 1.5},
+    )
+    ax.set_ylabel("амплитуда,\nотн. ед.", fontsize=8.5)
+    ax.set_ylim(-0.85, 1.72)
+    ax.grid(alpha=0.3)
+
+axes[-1].set_xlabel("время, с", fontsize=9)
+fig.tight_layout()
+plt.show()
+```
+
+На нижней панели полые квадраты показывают исходную копию сигнала, а кружки —
+результат наложения соседних периодов. Далее рассматривается только минимальный
+период без перекрытий: $P = P_{\min} = NT$.
+
+## Вывод прямого ДПФ
+
+Сигнал $s_P(t)$ периодичен с периодом $P = NT$, поэтому разложим его в
+[комплексный ряд Фурье](../03-fourier/complex-fourier-series.qmd). Шаг по
+частоте и частоты гармоник равны
+
+$$
+\Delta\omega = \frac{2\pi}{P} = \frac{2\pi}{NT},
+\qquad
+\omega_k = k\Delta\omega = \frac{2\pi k}{NT},
+\qquad
+k \in \mathbb{Z}.
+$$
+
+Разложение записывается в виде
+
+$$
+s_P(t) = \sum_{k=-\infty}^{\infty} c_k\,e^{jk\Delta\omega t},
+\qquad
+c_k = \frac{1}{P}\int_{-\varepsilon}^{P-\varepsilon} s_P(t)\,e^{-jk\Delta\omega t}\,dt,
+$$
+
+где $j^2 = -1$. Сдвиг границ на малое число $0 < \varepsilon < T$ сохраняет
+длину периода, но не даёт импульсу при $t = 0$ попасть на границу интервала.
+Внутри $(-\varepsilon, P - \varepsilon)$ лежат ровно $N$ импульсов нулевой
+копии при $t = 0, T, \dots, (N-1)T$.
+
+Подставим $s_P(t)$ и $P = NT$ в интеграл для $c_k$ и вынесем сумму за знак
+интеграла:
+
+$$
+c_k = \frac{1}{NT}\sum_{n=0}^{N-1} s[n]
+\int_{-\varepsilon}^{NT-\varepsilon} \delta(t - nT)\,e^{-jk\Delta\omega t}\,dt.
+$$
+
+По фильтрующему свойству дельта-функции каждый интеграл равен значению
+экспоненты в точке $t = nT$:
+
+$$
+c_k = \frac{1}{NT}\sum_{n=0}^{N-1} s[n]\,e^{-jk\Delta\omega nT}.
+$$
+
+Подстановка $\Delta\omega = 2\pi/(NT)$ упрощает показатель экспоненты:
+
+$$
+k\Delta\omega nT = k\frac{2\pi}{NT}nT = \frac{2\pi}{N}kn.
+$$
+
+Определим коэффициенты ДПФ $S(k\Delta\omega)$ как тот же интеграл по периоду
+без деления на $P$, по аналогии с [переходом от ряда Фурье к интегральному
+преобразованию](series-to-transform.qmd):
+
+$$
+S(k\Delta\omega)
+= \int_{-\varepsilon}^{P-\varepsilon} s_P(t)\,e^{-jk\Delta\omega t}\,dt
+= P\,c_k = NT\,c_k.
+$$
+
+Подставляя выражение для $c_k$, получаем прямое ДПФ:
+
+$$
+S(k\Delta\omega)
+= \sum_{n=0}^{N-1} s[n]\,e^{-jk\Delta\omega nT}
+= \sum_{n=0}^{N-1} s[n]\,e^{-j\frac{2\pi}{N}kn},
+\qquad k \in \mathbb{Z}.
+$$
+
+Коэффициенты ряда Фурье связаны с коэффициентами ДПФ масштабным множителем
+$P = NT$:
+
+$$
+c_k = \frac{1}{NT}\,S(k\Delta\omega).
+$$
+
+Умножение на $NT$ убирает деление на период и снимает размерность
+$\text{с}^{-1}$, которую вносит $\delta(t)$. В литературе встречаются и другие
+нормировки — с множителем $1/N$ в прямом преобразовании или $1/\sqrt{N}$ в
+обоих; здесь принята стандартная пара с множителем $1$ в прямом и $1/N$ в
+обратном преобразовании [@oppenheim2009]. Она же используется в `numpy.fft`.
+
+## Периодичность коэффициентов ДПФ
+
+Прибавим $N$ к индексу $k$ в формуле прямого ДПФ:
+
+$$
+S\bigl((k + N)\Delta\omega\bigr)
+= \sum_{n=0}^{N-1} s[n]\,e^{-j(k+N)\Delta\omega nT}.
+$$
+
+Так как $N\Delta\omega T = 2\pi$, разделим экспоненту на два множителя:
+
+$$
+S\bigl((k + N)\Delta\omega\bigr)
+= \sum_{n=0}^{N-1} s[n]\,e^{-jk\Delta\omega nT}\,e^{-j2\pi n}.
+$$
+
+Поскольку $n$ — целое число, по формуле Эйлера
+$e^{-j2\pi n} = \cos(2\pi n) - j\sin(2\pi n) = 1$. Следовательно,
+
+$$
+S\bigl((k + N)\Delta\omega\bigr) = S(k\Delta\omega),
+\qquad k \in \mathbb{Z}.
+$$
+
+Коэффициенты ДПФ повторяются с периодом $N$ по индексу $k$. На оси угловых
+частот этому отвечает период
+
+$$
+\Omega = N\Delta\omega = \frac{2\pi}{T},
+$$
+
+поэтому независимы только $N$ соседних коэффициентов, например при
+$k = 0, 1, \dots, N-1$.
+
+## Вывод обратного ДПФ
+
+Представим периодический дискретный спектр на оси угловых частот $\omega$
+суммой взвешенных дельта-функций:
+
+$$
+S_\delta(\omega)
+= \sum_{m=-\infty}^{\infty}\sum_{k=0}^{N-1}
+  S(k\Delta\omega)\,\delta(\omega - k\Delta\omega - m\Omega)
+= \sum_{k=-\infty}^{\infty} S(k\Delta\omega)\,\delta(\omega - k\Delta\omega).
+$$
+
+Второе равенство следует из периодичности: $m\Omega = mN\Delta\omega$ и
+$S\bigl((k + mN)\Delta\omega\bigr) = S(k\Delta\omega)$.
+
+Функция $S_\delta(\omega)$ периодична по $\omega$ с периодом $\Omega = 2\pi/T$.
+Разложим её в комплексный ряд Фурье по частоте. Шаг по двойственной переменной
+времени равен $2\pi/\Omega = T$:
+
+$$
+S_\delta(\omega) = \sum_{\ell=-\infty}^{\infty} \tilde{d}_\ell\,e^{j\ell T\omega},
+\qquad
+\tilde{d}_\ell = \frac{1}{\Omega}
+\int_{-\varepsilon_\omega}^{\Omega-\varepsilon_\omega}
+S_\delta(\omega)\,e^{-j\ell T\omega}\,d\omega,
+$$
+
+где $0 < \varepsilon_\omega < \Delta\omega$ сдвигает границу так, чтобы
+импульс при $\omega = 0$ находился строго внутри интервала. Заменим индекс
+$n = -\ell$ и обозначим $d_n = \tilde{d}_{-n}$:
+
+$$
+S_\delta(\omega) = \sum_{n=-\infty}^{\infty} d_n\,e^{-jnT\omega},
+\qquad
+d_n = \frac{1}{\Omega}
+\int_{-\varepsilon_\omega}^{\Omega-\varepsilon_\omega}
+S_\delta(\omega)\,e^{jnT\omega}\,d\omega.
+$$
+
+В интервал $(-\varepsilon_\omega, \Omega - \varepsilon_\omega)$ попадают ровно
+$N$ импульсов с индексами $k = 0, 1, \dots, N-1$. Подставим $S_\delta(\omega)$
+и применим фильтрующее свойство дельта-функции:
+
+$$
+d_n
+= \frac{1}{\Omega}\sum_{k=0}^{N-1} S(k\Delta\omega)
+  \int_{-\varepsilon_\omega}^{\Omega-\varepsilon_\omega}
+  \delta(\omega - k\Delta\omega)\,e^{jnT\omega}\,d\omega
+= \frac{1}{\Omega}\sum_{k=0}^{N-1} S(k\Delta\omega)\,e^{jnTk\Delta\omega}.
+$$
+
+Чтобы связать $d_n$ с исходными отсчётами $s[n]$, подставим сюда выражение для
+$S(k\Delta\omega)$ с индексом суммирования $r$ и поменяем порядок сумм:
+
+$$
+d_n
+= \frac{1}{\Omega}\sum_{k=0}^{N-1}
+  \left(\sum_{r=0}^{N-1} s[r]\,e^{-j\frac{2\pi}{N}kr}\right)
+  e^{j\frac{2\pi}{N}kn}
+= \frac{1}{\Omega}\sum_{r=0}^{N-1} s[r]
+  \sum_{k=0}^{N-1} e^{j\frac{2\pi}{N}k(n-r)}.
+$$
+
+Внутренняя сумма — геометрическая прогрессия со знаменателем
+$q = e^{j\frac{2\pi}{N}(n-r)}$:
+
+* если $n - r$ кратно $N$, то $q = 1$, и сумма равна $N$;
+* иначе $q \ne 1$, но $q^N = e^{j2\pi(n-r)} = 1$, поэтому сумма равна
+  $(1 - q^N)/(1 - q) = 0$.
+
+При $n \in \{0, 1, \dots, N-1\}$ условие кратности выполняется только при
+$r = n$. Значит,
+
+$$
+d_n = \frac{N}{\Omega}\,s[n] = \frac{NT}{2\pi}\,s[n] = \frac{1}{\Delta\omega}\,s[n].
+$$
+
+Выразим отсюда $s[n] = \Delta\omega\,d_n$ и подставим найденную сумму для $d_n$:
+
+$$
+s[n]
+= \frac{\Delta\omega}{\Omega}
+  \sum_{k=0}^{N-1} S(k\Delta\omega)\,e^{jk\Delta\omega nT}.
+$$
+
+Так как $\Delta\omega/\Omega = 1/N$ и $k\Delta\omega nT = \frac{2\pi}{N}kn$,
+получаем обратное ДПФ:
+
+$$
+s[n]
+= \frac{1}{N}\sum_{k=0}^{N-1} S(k\Delta\omega)\,e^{jk\Delta\omega nT}
+= \frac{1}{N}\sum_{k=0}^{N-1} S(k\Delta\omega)\,e^{j\frac{2\pi}{N}kn},
+\qquad n = 0, 1, \dots, N-1.
+$$
+
+При произвольном целом $n$ эта же сумма даёт $N$-периодическое продолжение
+сигнала $s[n \bmod N]$.
+
+## Итоговые формулы и случай $T = 1$
+
+Для произвольного шага дискретизации $T > 0$ при $\Delta\omega = 2\pi/(NT)$ и
+$\Omega = 2\pi/T$ пара преобразований имеет вид
+
+$$
+S(k\Delta\omega) = \sum_{n=0}^{N-1} s[n]\,e^{-jk\Delta\omega nT},
+\qquad k = 0, 1, \dots, N-1,
+$$
+
+$$
+s[n] = \frac{1}{N}\sum_{k=0}^{N-1} S(k\Delta\omega)\,e^{jk\Delta\omega nT},
+\qquad n = 0, 1, \dots, N-1.
+$$
+
+При $T = 1$ имеем $\Delta\omega = 2\pi/N$ и $\Omega = 2\pi$. Обозначим
+$S[k] = S(k\Delta\omega)$ и получим стандартную пару ДПФ и ОДПФ без $T$ и
+$\omega$:
+
+$$
+S[k] = \sum_{n=0}^{N-1} s[n]\,e^{-j\frac{2\pi}{N}kn},
+\qquad k = 0, 1, \dots, N-1,
+$$
+
+$$
+s[n] = \frac{1}{N}\sum_{k=0}^{N-1} S[k]\,e^{j\frac{2\pi}{N}kn},
+\qquad n = 0, 1, \dots, N-1.
+$$
+
+Само преобразование зависит только от $N$ и индексов $n, k$. Шаг $T$ нужен лишь
+для пересчёта индекса $k$ в физическую частоту: $\omega_k = 2\pi k/(NT)$ рад/с
+или $f_k = k/(NT)$ Гц.
+
+## Численный пример
+
+Функции `dft` и `idft` в `seisdsp.fourier` вычисляют итоговые суммы напрямую
+со сложностью $O(N^2)$. На практике для больших $N$ применяют быстрое
+преобразование Фурье (БПФ), например `np.fft.fft`, которое даёт тот же
+результат за $O(N\log N)$ операций.
+
+```{python}
+import numpy as np
+
+from seisdsp.fourier import dft, idft
+from seisdsp.verification import (
+    check_dft_matches_fft,
+    check_dft_periodicity,
+    check_dft_roundtrip,
+)
+
+n = np.arange(8)
+signal = np.cos(2 * np.pi * n / 8) + 0.5 * np.sin(4 * np.pi * n / 8)
+spectrum = dft(signal)
+recovered = idft(spectrum)
+
+print(f"Максимальная ошибка восстановления: {np.max(np.abs(recovered - signal)):.2e}")
+for check in (check_dft_matches_fft, check_dft_roundtrip, check_dft_periodicity):
+    res = check()
+    print(f"{res['name']}: ok={res['ok']}, ошибка={res['error']:.2e}")
+```
+
+На @fig-dft-spectrum-roundtrip показаны два периода амплитудного спектра
+$|S[k]|$ и сопоставление исходного сигнала с восстановленным. Для суммы
+косинусоиды ($k = 1$) и синусоиды ($k = 2$) при $N = 8$ пики стоят на парных
+индексах $k = 1, 7$ и $k = 2, 6$ и повторяются со сдвигом на $N = 8$.
+
+```{python}
+#| label: fig-dft-spectrum-roundtrip
+#| fig-cap: "Два периода амплитудного спектра $|S[k]|$ и восстановленный сигнал после ОДПФ"
+N = signal.size
+k_ext = np.arange(2 * N)
+mag_ext = np.abs(spectrum[k_ext % N])
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.2, 4.2))
+
+m1, st1, _ = ax1.stem(k_ext[:N], mag_ext[:N], basefmt=" ")
+plt.setp(m1, color="#0072B2", markersize=5, label="основной период (0..N-1)")
+plt.setp(st1, color="#0072B2", lw=1.1)
+
+m2, st2, _ = ax1.stem(k_ext[N:], mag_ext[N:], basefmt=" ")
+plt.setp(
+    m2,
+    color="#D55E00",
+    marker="s",
+    markersize=5,
+    markerfacecolor="none",
+    label="повторение (N..2N-1)",
+)
+plt.setp(st2, color="#D55E00", lw=1.0, ls="--")
+
+ax1.axvline(N - 0.5, color="0.35", ls=":", lw=0.9)
+ax1.set_xlabel("индекс частоты $k$")
+ax1.set_ylabel(r"$|S[k]|$, отн. ед.")
+ax1.set_xticks(k_ext)
+ax1.set_ylim(-0.3, 5.8)
+ax1.grid(alpha=0.3)
+ax1.legend(fontsize=8, loc="upper center", ncol=2, frameon=True)
+
+m3, st3, _ = ax2.stem(n, signal, basefmt=" ")
+plt.setp(m3, color="#0072B2", markersize=5.5, label="исходный сигнал $s[n]$")
+plt.setp(st3, color="#0072B2", lw=1.0)
+ax2.plot(
+    n,
+    recovered.real,
+    linestyle="none",
+    marker="x",
+    color="#D55E00",
+    markersize=7,
+    markeredgewidth=1.4,
+    label=r"ОДПФ $\operatorname{Re}(\hat{s}[n])$",
+)
+ax2.axhline(0.0, color="0.4", lw=0.7)
+ax2.set_xlabel("отсчёт $n$")
+ax2.set_ylabel("амплитуда, отн. ед.")
+ax2.set_xticks(n)
+ax2.set_ylim(-1.55, 1.55)
+ax2.grid(alpha=0.3)
+ax2.legend(fontsize=8, loc="lower left", frameon=True)
+
+fig.tight_layout()
+plt.show()
+```
+
+## Задача для читателя
+
+Дана последовательность длины $N = 4$ при $T = 1$:
+
+$$
+s[0] = 2, \qquad s[1] = 0, \qquad s[2] = -2, \qquad s[3] = 0.
+$$
+
+1. Найдите коэффициенты ДПФ $S[k]$ для $k = 0, 1, 2, 3$.
+2. Проверьте периодичность, вычислив $S[4]$ и $S[5]$ напрямую.
+3. Восстановите $s[n]$ с помощью ОДПФ.
+
+::: {.callout-tip collapse="true"}
+## Решение
+
+**1. Прямое ДПФ.** Подставим $N = 4$ и ненулевые отсчёты $s[0] = 2$,
+$s[2] = -2$:
+
+$$
+S[k]
+= \sum_{n=0}^{3} s[n]\,e^{-j\frac{2\pi}{4}kn}
+= 2 - 2\,e^{-j\pi k}
+= 2\bigl(1 - (-1)^k\bigr).
+$$
+
+Отсюда $S[0] = 0$, $S[1] = 4$, $S[2] = 0$, $S[3] = 4$.
+
+**2. Периодичность.** По той же формуле:
+
+$$
+S[4] = 2\bigl(1 - (-1)^4\bigr) = 0 = S[0],
+\qquad
+S[5] = 2\bigl(1 - (-1)^5\bigr) = 4 = S[1].
+$$
+
+**3. Обратное ДПФ.** Подставим $S[1] = S[3] = 4$:
+
+$$
+s[n]
+= \frac{1}{4}\left(4\,e^{j\frac{\pi}{2}n} + 4\,e^{j\frac{3\pi}{2}n}\right)
+= e^{j\frac{\pi}{2}n} + e^{-j\frac{\pi}{2}n}
+= 2\cos\!\left(\frac{\pi}{2}n\right).
+$$
+
+Получаем $s[0] = 2$, $s[1] = 0$, $s[2] = -2$, $s[3] = 0$.
+:::
