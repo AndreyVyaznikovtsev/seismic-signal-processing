@@ -11,9 +11,14 @@
 
 ## Быстрый старт
 
+Сначала сделайте форк репозитория кнопкой **Fork** на GitHub и клонируйте
+свой форк. Подробности и второй способ участия, для collaborators, —
+в [docs/onboarding.md](docs/onboarding.md).
+
 ```bash
-git clone https://github.com/AndreyVyaznikovtsev/seismic-signal-processing.git
+git clone https://github.com/<ваш-логин>/seismic-signal-processing.git
 cd seismic-signal-processing
+git remote add upstream https://github.com/AndreyVyaznikovtsev/seismic-signal-processing.git
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
