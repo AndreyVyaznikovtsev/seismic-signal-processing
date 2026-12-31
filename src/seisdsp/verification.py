@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from seisdsp.fourier import rectangular_fourier_sum
+from seisdsp.fourier import dft, idft, rectangular_fourier_sum
 from seisdsp.operators import difference_matrix
 from seisdsp.sequences import circular_convolve, delta, linear_convolve
 from seisdsp.special import piecewise_from_jumps, sifting_integral
@@ -121,6 +121,33 @@ def check_difference_inverse(length: int = 16) -> dict:
     )
 
 
+def check_dft_matches_fft(length: int = 16) -> dict:
+    """Прямое ДПФ совпадает с эталонным ``numpy.fft.fft``."""
+    rng = np.random.default_rng(4)
+    x = rng.standard_normal(length) + 1j * rng.standard_normal(length)
+    diff = np.max(np.abs(dft(x) - np.fft.fft(x)))
+    return _result("прямое ДПФ против FFT", diff, 0.0)
+
+
+def check_dft_roundtrip(length: int = 16) -> dict:
+    """Последовательное применение ДПФ и ОДПФ восстанавливает исходный сигнал."""
+    rng = np.random.default_rng(5)
+    x = rng.standard_normal(length) + 1j * rng.standard_normal(length)
+    diff = np.max(np.abs(idft(dft(x)) - x))
+    return _result("обратимость пары ДПФ и ОДПФ", diff, 0.0)
+
+
+def check_dft_periodicity(length: int = 12) -> dict:
+    """Коэффициенты ДПФ периодичны с периодом ``N``: ``S[k + N] = S[k]``."""
+    rng = np.random.default_rng(6)
+    x = rng.standard_normal(length)
+    n = np.arange(length)
+    k = np.arange(length)[:, None]
+    shifted = np.exp(-2j * np.pi * (k + length) * n / length) @ x
+    diff = np.max(np.abs(shifted - dft(x)))
+    return _result("периодичность коэффициентов ДПФ", diff, 0.0)
+
+
 ALL_CHECKS = (
     lambda: check_convolution_support(7, 4),
     lambda: check_delta_is_identity(),
@@ -130,6 +157,9 @@ ALL_CHECKS = (
     lambda: check_delta_sifting(),
     lambda: check_fourier_rectangular_error(),
     lambda: check_difference_inverse(),
+    lambda: check_dft_matches_fft(),
+    lambda: check_dft_roundtrip(),
+    lambda: check_dft_periodicity(),
 )
 
 
